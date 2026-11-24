@@ -333,6 +333,7 @@ app.get('/api/stats/table-usage', async (req, res) => {
       cad.\`等級\`,
       COUNT(DISTINCT CONCAT(LEFT(ds.\`日期\`, 10), ds.\`客戶名\`)) as 次數,
       SUM(ds.\`現金\` + ds.\`信用\` + ds.\`簽帳\` + ds.\`其它\`) as 總消費,
+      SUM(ds.\`業績\`) as 業績,
       GROUP_CONCAT(DISTINCT ds.\`客戶名\`) as 客戶列表
       FROM daily_sales ds
       LEFT JOIN cadres cad ON ds.\`幹部編號\` = cad.\`幹部編號\`
@@ -353,7 +354,8 @@ app.get('/api/stats/table-usage-details', async (req, res) => {
     if (!cadre) return res.status(400).json({ error: 'cadre required (幹部 姓名)' });
     let sql = `SELECT
       ds.\`日期\`, ds.\`客戶名\`,
-      SUM(ds.\`現金\` + ds.\`信用\` + ds.\`簽帳\` + ds.\`其它\`) as 總消費
+      SUM(ds.\`現金\` + ds.\`信用\` + ds.\`簽帳\` + ds.\`其它\`) as 總消費,
+      SUM(ds.\`業績\`) as 業績
       FROM daily_sales ds
       JOIN cadres cad ON ds.\`幹部編號\` = cad.\`幹部編號\`
       WHERE cad.\`姓名\` = ?`;

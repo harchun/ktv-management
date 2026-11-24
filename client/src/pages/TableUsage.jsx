@@ -104,30 +104,31 @@ export default function TableUsage() {
       : (selectedMonth || '全部');
     const levelStr = selectedLevel || '全部';
     const cadreStr = cadreFilter.length ? cadreFilter.join('、') : '全部';
+    const totalCommission = exportData.reduce((sum, row) => sum + (Number(row.業績) || 0), 0);
     const wb = XLSX.utils.book_new();
 
     // Sheet 1: 彙總
     const summary = [
       ['自訂桌統計'],
-      [`時間：${periodStr} | 等級：${levelStr} | 幹部：${cadreStr} | 總消費：NT$ ${totalConsumption.toLocaleString('zh-TW')} | 桌數：${totalVisits} | 客戶數：${uniqueCustomers}`],
+      [`時間：${periodStr} | 等級：${levelStr} | 幹部：${cadreStr} | 總消費：NT$ ${totalConsumption.toLocaleString('zh-TW')} | 總業績：NT$ ${totalCommission.toLocaleString('zh-TW')} | 桌數：${totalVisits} | 客戶數：${uniqueCustomers}`],
       [],
-      ['排名', '幹部', '客戶列表', '消費金額', '桌數'],
-      ...exportData.map((row, idx) => [idx + 1, row.幹部, row.客戶列表 || '', row.總消費 || 0, row.次數 || 0]),
+      ['排名', '幹部', '客戶列表', '消費金額', '業績', '桌數'],
+      ...exportData.map((row, idx) => [idx + 1, row.幹部, row.客戶列表 || '', row.總消費 || 0, row.業績 || 0, row.次數 || 0]),
     ];
     const ws1 = XLSX.utils.aoa_to_sheet(summary);
-    ws1['!cols'] = [{ wch: 6 }, { wch: 12 }, { wch: 42 }, { wch: 14 }, { wch: 8 }];
-    ws1['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 4 } }];
+    ws1['!cols'] = [{ wch: 6 }, { wch: 12 }, { wch: 42 }, { wch: 14 }, { wch: 14 }, { wch: 8 }];
+    ws1['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 5 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 5 } }];
     XLSX.utils.book_append_sheet(wb, ws1, '自訂桌統計');
 
     // Sheet 2: 明細
-    const detailRows = [['幹部', '日期', '客戶名', '消費金額']];
+    const detailRows = [['幹部', '日期', '客戶名', '消費金額', '業績']];
     exportData.forEach((row) => {
       (detailsMap[row.幹部] || []).forEach((d) => {
-        detailRows.push([row.幹部, String(d.日期 || '').slice(0, 10), d.客戶名 || '', d.總消費 || 0]);
+        detailRows.push([row.幹部, String(d.日期 || '').slice(0, 10), d.客戶名 || '', d.總消費 || 0, d.業績 || 0]);
       });
     });
     const ws2 = XLSX.utils.aoa_to_sheet(detailRows);
-    ws2['!cols'] = [{ wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 14 }];
+    ws2['!cols'] = [{ wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 14 }, { wch: 14 }];
     XLSX.utils.book_append_sheet(wb, ws2, '明細');
 
     const safePeriod = periodStr.replace(/[\\/:*?"<>|~]/g, '-');
