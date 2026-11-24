@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Table, Card, Select, Row, Col, Statistic, Spin, Space, Button, message, DatePicker } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import * as XLSX from 'xlsx';
@@ -23,6 +23,7 @@ export default function CadreTable() {
   const [loading, setLoading] = useState(false);
   const [range, setRange] = useState(null);
   const [gossipFilter, setGossipFilter] = useState([]);
+  const autoSwitched = useRef(false);
 
   const fetchMonths = async () => {
     try {
@@ -50,7 +51,21 @@ export default function CadreTable() {
     setLoading(true);
     try {
       const res = await API.get('/stats/cadre-table', { params: getParams() });
-      setData(res.data);
+      const rows = Array.isArray(res.data) ? res.data : [];
+      // If the (auto-selected) current month is empty, walk back to the most recent month that has 幹桌 data
+      if (rows.length === 0 && !range && selectedMonth && !autoSwitched.current && months.length) {
+        autoSwitched.current = true;
+        const idx = months.indexOf(selectedMonth);
+        for (let i = idx + 1; i < months.length && i <= idx + 5; i++) {
+          const probe = await API.get('/stats/cadre-table', { params: { month: months[i] } });
+          if (probe.data && probe.data.length > 0) {
+            message.info(`${selectedMonth} 沒有幹桌資料，已顯示 ${months[i]}`);
+            setSelectedMonth(months[i]);
+            return;
+          }
+        }
+      }
+      setData(rows);
     } catch (e) { message.error('載入失敗'); }
     finally { setLoading(false); }
   };
