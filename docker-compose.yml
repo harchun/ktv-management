@@ -45,5 +45,18 @@ services:
     depends_on:
       - backend
 
+  mcp:
+    build:
+      context: ./mcp
+      dockerfile: Dockerfile
+    container_name: ktv-mcp
+    restart: always
+    network_mode: host
+    environment:
+      PORT: "3010"
+      KTV_API: "http://127.0.0.1:3001"
+    depends_on:
+      - backend
+
 volumes:
   mysql_data:

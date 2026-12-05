@@ -1,0 +1,14 @@
+{
+  "name": "ktv-mcp",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.18.0",
+    "express": "^4.21.0",
+    "zod": "^3.25.0"
+  }
+}
