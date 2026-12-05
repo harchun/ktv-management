@@ -126,29 +126,12 @@ export default function GossipPayroll() {
   };
 
   const exportExcel = async () => {
-    // 樣式完全比照參考 Google 表：A1:T2 合併標題(粗體20pt)＋粗體置中表頭＋全框線
-    // 名子/經紀人 灰底(FFD0CECE)＋第一週訂桌欄＋底部合計列
-    const ExcelJS = (await import('exceljs')).default;
-    const THIN = { style: 'thin', color: { argb: 'FF000000' } };
-    const thinBorder = { top: THIN, left: THIN, bottom: THIN, right: THIN };
-    const GRAY = { argb: 'FFD0CECE' };
-    // [表頭, DB 欄位, 灰底?]  — 順序與表頭文字照參考表
-    const COLS = [
-      ['編號', '小姐編號'], ['名子', '名子', 1], ['日保/節拆', '日保節拆'], ['保薪天數', '保薪天數'],
-      ['節拆天數', '節拆天數'], ['總節數', '總節數'], ['經紀人', '經紀人', 1], ['經紀費', '經紀費'],
-      ['經紀費   合計', '經紀費合計'], ['保薪薪資', '保薪薪資'], ['節拆薪資', '節拆薪資'], ['應發薪資', '應發薪資'],
-      ['扣帶檯費', '帶檯費'], ['清潔費', '清潔費'], ['訂桌', '訂桌'], ['自補', '自補'],
-      ['事假', '事假'], ['遲到', '遲到'], ['第一週\n訂桌', null], ['檯費實發', '檯費實發'],
-    ];
-    const TOTAL_KEYS = ['總節數', '經紀費', '經紀費合計', '保薪薪資', '節拆薪資', '應發薪資', '帶檯費', '清潔費', '訂桌', '自補', '事假', '遲到', '檯費實發'];
+    // 下載檔完全克隆參考表的結構（public/payroll-template.xlsx 攜有參考 Google 表的
+    // 欄寬、列高、字型、底色、框線與合併儲存格），只換掉儲存格數值 → 排版一模一樣
+    const { buildPayrollXlsx } = await import('../utils/payrollXlsx');
     const weekTitle = (wk) => {
       const m = String(wk).match(/(\d{2})(\d{2})~(\d{2})(\d{2})/);
       return m ? `${+m[1]}/${+m[2]}~${+m[3]}/${+m[4]}公關薪資表` : `${wk}公關薪資表`;
-    };
-    const toNum = (v) => {
-      if (v === null || v === undefined || v === '') return null;
-      const n = Number(v);
-      return Number.isNaN(n) ? v : n;
     };
     // 依週期分組 → 一週一個工作表
     const byWeek = {};
@@ -161,68 +144,13 @@ export default function GossipPayroll() {
       const sb = (byWeek[b].find((x) => x.週期起) || {}).週期起 || b;
       return sa < sb ? -1 : sa > sb ? 1 : 0;
     });
-    const wb = new ExcelJS.Workbook();
-    for (const wk of weekList) {
-      const rows = byWeek[wk];
-      const ws = wb.addWorksheet(wk, { views: [{ showGridLines: false }] });
-      // 欄寬照參考表
-      const widths = { A: 4.44, B: 7.11, C: 8.56, D: 3.78, E: 4.44, F: 6.22, G: 11.44, H: 6.22, I: 7.22, J: 8, K: 8, L: 8, M: 7.11, N: 6.22, O: 4.56, P: 5.89, Q: 4.56, R: 4.56, S: 8, T: 8, U: 6.78, V: 6.78, W: 6.78, X: 6.78, Y: 6.78, Z: 6.78, AA: 6.78, AB: 6.78 };
-      for (const [col, w] of Object.entries(widths)) ws.getColumn(col).width = w;
-      // 標題列（A1:T2 合併，粗體 20pt 置中，全框線）
-      ws.mergeCells(1, 1, 2, COLS.length);
-      ws.getCell(1, 1).value = weekTitle(wk);
-      for (let r = 1; r <= 2; r++) {
-        for (let c = 1; c <= COLS.length; c++) {
-          const cell = ws.getCell(r, c);
-          cell.border = thinBorder;
-        }
-      }
-      const tcell = ws.getCell(1, 1);
-      tcell.font = { bold: true, size: 20 };
-      tcell.alignment = { horizontal: 'center', vertical: 'middle' };
-      ws.getRow(1).height = 16.5;
-      ws.getRow(2).height = 16.5;
-      // 表頭列（row 3）
-      const hr = 3;
-      COLS.forEach((c, i) => {
-        const cell = ws.getCell(hr, i + 1);
-        cell.value = c[0];
-        cell.font = { bold: true, size: c[0] === '保薪天數' || c[0] === '節拆天數' ? 9 : c[0] === '扣帶檯費' ? 10 : 11 };
-        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-        cell.border = thinBorder;
-        if (c[2]) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: GRAY };
-      });
-      ws.getRow(hr).height = 34.5;
-      // 資料列
-      rows.forEach((row, idx) => {
-        const rr = hr + 1 + idx;
-        ws.getRow(rr).height = 19.5;
-        COLS.forEach((c, i) => {
-          const cell = ws.getCell(rr, i + 1);
-          const key = c[1];
-          cell.value = key ? toNum(row[key]) : null;
-          cell.font = { bold: true, size: 11 };
-          cell.alignment = { horizontal: 'center', vertical: 'middle' };
-          cell.border = thinBorder;
-          if (c[2]) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: GRAY };
-          if (key === '小姐編號') cell.numFmt = '0';
-        });
-      });
-      // 合計列
-      const tr = hr + rows.length + 1;
-      const sum = (k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
-      COLS.forEach((c, i) => {
-        const cell = ws.getCell(tr, i + 1);
-        const key = c[1];
-        cell.value = i === 1 ? '合計' : (key && TOTAL_KEYS.includes(key) ? sum(key) : null);
-        cell.font = { bold: true, size: 11 };
-        cell.alignment = { horizontal: 'center', vertical: 'middle' };
-        cell.border = thinBorder;
-        if (c[2]) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: GRAY };
-        if (key === '小姐編號') cell.numFmt = '0';
-      });
+    const weeks = weekList.map((wk) => ({ label: wk, title: weekTitle(wk), rows: byWeek[wk] }));
+    const tplRes = await fetch('/payroll-template.xlsx', { cache: 'no-store' });
+    if (!tplRes.ok) {
+      message.error('模板載入失敗，請重新整理後再試');
+      return;
     }
-    const buf = await wb.xlsx.writeBuffer();
+    const buf = await buildPayrollXlsx(weeks, await tplRes.arrayBuffer());
     const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
