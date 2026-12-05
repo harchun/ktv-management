@@ -180,8 +180,8 @@ export default function GossipPayroll() {
       const tcell = ws.getCell(1, 1);
       tcell.font = { bold: true, size: 20 };
       tcell.alignment = { horizontal: 'center', vertical: 'middle' };
-      ws.getRow(1).height = 24;
-      ws.getRow(2).height = 24;
+      ws.getRow(1).height = 16.5;
+      ws.getRow(2).height = 16.5;
       // 表頭列（row 3）
       const hr = 3;
       COLS.forEach((c, i) => {
@@ -192,10 +192,11 @@ export default function GossipPayroll() {
         cell.border = thinBorder;
         if (c[2]) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: GRAY };
       });
+      ws.getRow(hr).height = 34.5;
       // 資料列
       rows.forEach((row, idx) => {
         const rr = hr + 1 + idx;
-        ws.getRow(rr).height = 18;
+        ws.getRow(rr).height = 19.5;
         COLS.forEach((c, i) => {
           const cell = ws.getCell(rr, i + 1);
           const key = c[1];
