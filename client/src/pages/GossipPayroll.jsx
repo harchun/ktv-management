@@ -127,17 +127,64 @@ export default function GossipPayroll() {
   };
 
   const exportExcel = () => {
-    const headers = ['週期', '小姐編號', '名子', '日保/節拆', '保薪天數', '節拆天數', '總節數', '經紀人', '經紀費', '經紀費合計', '保薪薪資', '節拆薪資', '應發薪資', '帶檯費', '清潔費', '事假', '遲到', '訂桌', '自補', '備註加扣', '檯費實發', '備註'];
-    const aoa = [headers, ...dataSource.map((r) => [
-      r.週期, r.小姐編號, r.名子, r.日保節拆 ?? '', r.保薪天數 ?? '', r.節拆天數 ?? '', r.總節數 ?? '',
-      r.經紀人 ?? '', r.經紀費 ?? '', r.經紀費合計 ?? '', r.保薪薪資 ?? '', r.節拆薪資 ?? '', r.應發薪資 ?? '',
-      r.帶檯費 ?? '', r.清潔費 ?? '', r.事假 ?? '', r.遲到 ?? '', r.訂桌 ?? '', r.自補 ?? '', r.備註加扣 ?? '', r.檯費實發 ?? '', r.備註 ?? '',
-    ])].filter((row) => row.some((c) => c !== '' && c !== null && c !== undefined));
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = headers.map((h) => ({ wch: h === '備註' ? 24 : Math.max(10, h.length + 4) }));
+    // 欄位順序完全比照參考表（Google 試算表）；最後附加 備註（保留匯入的扣款說明）
+    const COLS = [
+      ['', '小姐編號'],
+      ['名子', '名子'],
+      ['日保節拆', '日保節拆'],
+      ['保薪天數', '保薪天數'],
+      ['節拆天數', '節拆天數'],
+      ['總節數', '總節數'],
+      ['經紀人', '經紀人'],
+      ['經紀費', '經紀費'],
+      ['經紀費 合計', '經紀費合計'],
+      ['保薪薪資', '保薪薪資'],
+      ['節拆薪資', '節拆薪資'],
+      ['應發薪資', '應發薪資'],
+      ['帶檯費', '帶檯費'],
+      ['清潔費', '清潔費'],
+      ['訂桌', '訂桌'],
+      ['自補', '自補'],
+      ['備註加、扣', '備註加扣'],
+      ['遲到', '遲到'],
+      ['事假', '事假'],
+      ['檯費實發', '檯費實發'],
+      ['備註', '備註'],
+    ];
+    const NUM_KEYS = ['總節數', '經紀費', '經紀費合計', '保薪薪資', '節拆薪資', '應發薪資', '帶檯費', '清潔費', '訂桌', '自補', '備註加扣', '遲到', '事假', '檯費實發'];
+    // 依週期分組 → 一週一個工作表
+    const byWeek = {};
+    for (const r of dataSource) {
+      const wk = r.週期 || '未分週';
+      (byWeek[wk] = byWeek[wk] || []).push(r);
+    }
+    const weekList = Object.keys(byWeek).sort((a, b) => {
+      const sa = (byWeek[a].find((x) => x.週期起) || {}).週期起 || a;
+      const sb = (byWeek[b].find((x) => x.週期起) || {}).週期起 || b;
+      return sa < sb ? -1 : sa > sb ? 1 : 0;
+    });
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, weekSel === '全部' ? '全部' : weekSel);
-    XLSX.writeFile(wb, `小姐薪資_${weekSel === '全部' ? '全部' : weekSel}.xlsx`);
+    for (const wk of weekList) {
+      const rows = byWeek[wk];
+      const aoa = [];
+      aoa.push([`${wk} 薪資表`, ...Array(COLS.length - 1).fill('')]); // 標題列
+      aoa.push(COLS.map((c) => c[0])); // 表頭列
+      for (const r of rows) {
+        aoa.push(COLS.map((c) => {
+          const v = r[c[1]];
+          return v === null || v === undefined ? '' : v;
+        }));
+      }
+      const sum = (k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
+      aoa.push(COLS.map((c, i) => {
+        if (i === 1) return '合計';
+        return NUM_KEYS.includes(c[1]) ? sum(c[1]) : '';
+      }));
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = COLS.map((c) => ({ wch: c[1] === '備註' ? 24 : Math.max(10, c[0].length + 4) }));
+      XLSX.utils.book_append_sheet(wb, ws, wk);
+    }
+    XLSX.writeFile(wb, weekSel === '全部' ? '小姐薪資_全部.xlsx' : `小姐薪資_${weekSel}.xlsx`);
   };
 
   const numCol = (title, key, width = 100) => ({
