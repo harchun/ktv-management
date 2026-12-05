@@ -114,9 +114,9 @@ const totalRowXml = (r, rows) => {
 export async function buildPayrollXlsx(weeks, templateBuf) {
   const tzip = await JSZip.loadAsync(templateBuf);
   const out = new JSZip();
-  out.file('xl/styles.xml', await tzip.file('xl/styles.xml').async('nodebuffer'));
-  out.file('xl/theme/theme1.xml', await tzip.file('xl/theme/theme1.xml').async('nodebuffer'));
-  out.file('xl/sharedStrings.xml', await tzip.file('xl/sharedStrings.xml').async('nodebuffer'));
+  out.file('xl/styles.xml', await tzip.file('xl/styles.xml').async('arraybuffer'));
+  out.file('xl/theme/theme1.xml', await tzip.file('xl/theme/theme1.xml').async('arraybuffer'));
+  out.file('xl/sharedStrings.xml', await tzip.file('xl/sharedStrings.xml').async('arraybuffer'));
 
   const usedNames = new Set();
   const sheetNames = [];

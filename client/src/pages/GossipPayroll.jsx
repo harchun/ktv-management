@@ -145,21 +145,26 @@ export default function GossipPayroll() {
       return sa < sb ? -1 : sa > sb ? 1 : 0;
     });
     const weeks = weekList.map((wk) => ({ label: wk, title: weekTitle(wk), rows: byWeek[wk] }));
-    const tplRes = await fetch('/payroll-template.xlsx', { cache: 'no-store' });
-    if (!tplRes.ok) {
-      message.error('模板載入失敗，請重新整理後再試');
-      return;
+    try {
+      const tplRes = await fetch('/payroll-template.xlsx', { cache: 'no-store' });
+      if (!tplRes.ok) {
+        message.error(`模板載入失敗 (HTTP ${tplRes.status})，請重新整理後再試`);
+        return;
+      }
+      const buf = await buildPayrollXlsx(weeks, await tplRes.arrayBuffer());
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = weekSel === '全部' ? '小姐薪資_全部.xlsx' : `小姐薪資_${weekSel}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error(e);
+      message.error(`下載失敗：${e.message}`);
     }
-    const buf = await buildPayrollXlsx(weeks, await tplRes.arrayBuffer());
-    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = weekSel === '全部' ? '小姐薪資_全部.xlsx' : `小姐薪資_${weekSel}.xlsx`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
   };
 
   const numCol = (title, key, width = 100) => ({
