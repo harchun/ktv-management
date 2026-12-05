@@ -914,5 +914,81 @@ app.delete('/api/gossip/:id', authenticate, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// ==================== 小姐薪資（週薪表） ====================
+app.get('/api/gossip-payrolls/weeks', async (req, res) => {
+  try {
+    const [rows] = await pool.execute('SELECT `週期` FROM gossip_payrolls GROUP BY `週期` ORDER BY MAX(`週期起`) DESC');
+    res.json(rows.map(r => r['週期']));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/gossip-payrolls/meta', async (req, res) => {
+  try {
+    const [ladies] = await pool.execute('SELECT DISTINCT `名子`, `小姐編號` FROM gossip_payrolls WHERE `名子` IS NOT NULL ORDER BY `名子`');
+    const [brokers] = await pool.execute('SELECT DISTINCT `經紀人` FROM gossip_payrolls WHERE `經紀人` IS NOT NULL AND `經紀人` != "" ORDER BY `經紀人`');
+    res.json({
+      名子: [...new Set(ladies.map(r => r['名子']))],
+      小姐編號: ladies,
+      經紀人: brokers.map(r => r['經紀人'])
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/gossip-payrolls', async (req, res) => {
+  try {
+    const { 週期, 名子, 經紀人 } = req.query;
+    let sql = 'SELECT * FROM gossip_payrolls WHERE 1=1';
+    const params = [];
+    if (週期) { sql += ' AND `週期` = ?'; params.push(週期); }
+    if (名子) { sql += ' AND `名子` = ?'; params.push(名子); }
+    if (經紀人) { sql += ' AND `經紀人` = ?'; params.push(經紀人); }
+    sql += ' ORDER BY `週期起` DESC, `小姐編號`';
+    const [rows] = await pool.execute(sql, params);
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/gossip-payrolls', authenticate, async (req, res) => {
+  try {
+    const b = req.body;
+    const f = (k) => b[k] === undefined || b[k] === null || b[k] === '' ? null : b[k];
+    const [result] = await pool.execute(
+      `INSERT INTO gossip_payrolls
+       (\`週期\`, \`週期起\`, \`週期止\`, \`小姐編號\`, \`名子\`, \`日保節拆\`, \`保薪天數\`, \`節拆天數\`, \`總節數\`,
+        \`經紀人\`, \`經紀費\`, \`經紀費合計\`, \`保薪薪資\`, \`節拆薪資\`, \`應發薪資\`, \`帶檯費\`, \`清潔費\`, \`事假\`, \`遲到\`, \`訂桌\`, \`自補\`, \`備註加扣\`, \`檯費實發\`, \`備註\`)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [f('週期'), f('週期起'), f('週期止'), f('小姐編號'), b['名子'], f('日保節拆'), f('保薪天數'), f('節拆天數'), f('總節數'),
+       f('經紀人'), f('經紀費'), f('經紀費合計'), f('保薪薪資'), f('節拆薪資'), f('應發薪資'), f('帶檯費'), f('清潔費'), f('事假'), f('遲到'),
+       f('訂桌'), f('自補'), f('備註加扣'), f('檯費實發'), f('備註')]
+    );
+    const [rows] = await pool.execute('SELECT * FROM gossip_payrolls WHERE id = ?', [result.insertId]);
+    res.json(rows[0]);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.put('/api/gossip-payrolls/:id', authenticate, async (req, res) => {
+  try {
+    const b = req.body;
+    const f = (k) => b[k] === undefined ? null : (b[k] === '' ? null : b[k]);
+    await pool.execute(
+      `UPDATE gossip_payrolls SET
+       \`週期\`=?, \`週期起\`=?, \`週期止\`=?, \`小姐編號\`=?, \`名子\`=?, \`日保節拆\`=?, \`保薪天數\`=?, \`節拆天數\`=?, \`總節數\`=?,
+       \`經紀人\`=?, \`經紀費\`=?, \`經紀費合計\`=?, \`保薪薪資\`=?, \`節拆薪資\`=?, \`應發薪資\`=?, \`帶檯費\`=?, \`清潔費\`=?, \`事假\`=?, \`遲到\`=?,
+       \`訂桌\`=?, \`自補\`=?, \`備註加扣\`=?, \`檯費實發\`=?, \`備註\`=? WHERE id=?`,
+      [f('週期'), f('週期起'), f('週期止'), f('小姐編號'), b['名子'] || null, f('日保節拆'), f('保薪天數'), f('節拆天數'), f('總節數'),
+       f('經紀人'), f('經紀費'), f('經紀費合計'), f('保薪薪資'), f('節拆薪資'), f('應發薪資'), f('帶檯費'), f('清潔費'), f('事假'), f('遲到'),
+       f('訂桌'), f('自補'), f('備註加扣'), f('檯費實發'), f('備註'), req.params.id]
+    );
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.delete('/api/gossip-payrolls/:id', authenticate, async (req, res) => {
+  try {
+    await pool.execute('DELETE FROM gossip_payrolls WHERE id = ?', [req.params.id]);
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, '0.0.0.0', () => console.log(`🚀 KTV Backend running on port ${PORT}`));

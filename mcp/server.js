@@ -96,6 +96,10 @@ function buildServer() {
   reg('ktv_gossip', 'KTV 公關主檔', '所有公關（小姐）名單。',
     {}, async () => get('/gossip'));
 
+  reg('ktv_gossip_payrolls', 'KTV 小姐週薪表', '公關（小姐）週薪薪資明細：保薪/節拆、節數、經紀費、扣款、檯費實發。可選 週期（如 1123~1129）、名子、經紀人。',
+    { 週期: opt, 名子: opt, 經紀人: opt },
+    async (a) => get('/gossip-payrolls', a));
+
   reg('ktv_brokers', 'KTV 經紀人主檔', '所有經紀人（含所屬公司/手機）。',
     {}, async () => get('/brokers'));
 

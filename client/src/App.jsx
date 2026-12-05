@@ -5,7 +5,7 @@ import {
   DashboardOutlined, TrophyOutlined, ContactsOutlined,
   UserOutlined, LogoutOutlined, MenuFoldOutlined,
   MenuUnfoldOutlined, SettingOutlined, FileTextOutlined,
-  ApiOutlined, TeamOutlined, BarChartOutlined, UsergroupAddOutlined, LineChartOutlined,
+  ApiOutlined, TeamOutlined, BarChartOutlined, UsergroupAddOutlined, LineChartOutlined, DollarOutlined,
 } from '@ant-design/icons';
 import Login from './pages/Login';
 import DailySales from './pages/DailySales';
@@ -19,6 +19,7 @@ import TableUsage from './pages/TableUsage';
 import CadreTable from './pages/CadreTable';
 import CompanyTable from './pages/CompanyTable';
 import TableAnalysis from './pages/TableAnalysis';
+import GossipPayroll from './pages/GossipPayroll';
 import MobileDailySales from './pages/MobileDailySales';
 import MobileCadres from './pages/MobileCadres';
 import MobileCustomers from './pages/MobileCustomers';
@@ -70,6 +71,7 @@ function AppContent() {
   const menuItems = [
     group('營業', [
       { key: isMobile ? '/mobile/daily-sales' : '/daily-sales', icon: <FileTextOutlined />, label: '每日營業表' },
+      { key: '/gossip-payroll', icon: <DollarOutlined />, label: '小姐薪資' },
     ]),
     group('人事', [
       { key: isMobile ? '/mobile/cadres' : '/cadres', icon: <TeamOutlined />, label: '幹部管理' },
@@ -215,6 +217,7 @@ function AppContent() {
             <Route path="/table-analysis" element={<TableAnalysis />} />
             <Route path="/gossip-management" element={<GossipManagement />} />
             <Route path="/broker-management" element={<BrokerManagement />} />
+            <Route path="/gossip-payroll" element={<GossipPayroll />} />
             <Route path="/api-panel" element={<ApiPanel />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/customers" element={<Customers />} />
