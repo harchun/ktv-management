@@ -166,7 +166,7 @@ export default function GossipPayroll() {
       const rows = byWeek[wk];
       const ws = wb.addWorksheet(wk, { views: [{ showGridLines: false }] });
       // 欄寬照參考表
-      const widths = { A: 4.44, B: 7.11, C: 8.56, D: 3.78, E: 4.44, F: 6.22, G: 11.44, H: 6.22, I: 7.22, J: 8, M: 7.11, N: 6.22, O: 4.56, P: 5.89, Q: 4.56, S: 8, K: 8.43, L: 8.43, R: 8.43, T: 8.43 };
+      const widths = { A: 4.44, B: 7.11, C: 8.56, D: 3.78, E: 4.44, F: 6.22, G: 11.44, H: 6.22, I: 7.22, J: 8, K: 8, L: 8, M: 7.11, N: 6.22, O: 4.56, P: 5.89, Q: 4.56, R: 4.56, S: 8, T: 8, U: 6.78, V: 6.78, W: 6.78, X: 6.78, Y: 6.78, Z: 6.78, AA: 6.78, AB: 6.78 };
       for (const [col, w] of Object.entries(widths)) ws.getColumn(col).width = w;
       // 標題列（A1:T2 合併，粗體 20pt 置中，全框線）
       ws.mergeCells(1, 1, 2, COLS.length);
