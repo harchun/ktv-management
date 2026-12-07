@@ -92,12 +92,12 @@ export default function TableAnalysis() {
         Number(r.顧客數), Number(r.幹部數), r.最後訂桌,
       ]),
       [],
-      ['自訂桌 依幹部'],
-      ['幹部', '桌數', '業績', '總消費', '顧客數'],
+      ['自訂桌 依公關'],
+      ['公關', '桌數', '業績', '總消費', '顧客數'],
       ...data.self_by_cadre.map((r) => [r.幹部, Number(r.桌數), Number(r.業績), Number(r.總消費), Number(r.顧客數)]),
       [],
       ['自訂桌 TOP 客戶'],
-      ['客戶', '幹部', '訪次', '業績'],
+      ['客戶', '公關', '訪次', '業績'],
       ...data.self_top_customers.map((r) => [r.客戶名, r.幹部, Number(r.訪次), Number(r.業績)]),
     ]), '總覽');
 
@@ -181,7 +181,7 @@ export default function TableAnalysis() {
 
   const selfCadreCols = [
     { title: '排名', dataIndex: 'idx', width: 64, render: (_, __, i) => rankCell(i) },
-    { title: '幹部', dataIndex: '幹部', render: (v) => <Text strong>{v}</Text> },
+    { title: '公關', dataIndex: '幹部', render: (v) => <Text strong>{v}</Text> },
     { title: '桌數', dataIndex: '桌數', align: 'center', render: (v) => fmt(v) },
     { title: '業績', dataIndex: '業績', align: 'right', render: (v) => money(v) },
     { title: '顧客數', dataIndex: '顧客數', align: 'center', render: (v) => fmt(v) },
@@ -194,7 +194,7 @@ export default function TableAnalysis() {
   const selfTopCols = [
     { title: '排名', dataIndex: 'idx', width: 64, render: (_, __, i) => rankCell(i) },
     { title: '客戶', dataIndex: '客戶名', render: (v) => <Text strong>{v}</Text> },
-    { title: '幹部', dataIndex: '幹部' },
+    { title: '公關', dataIndex: '幹部' },
     { title: '訪次', dataIndex: '訪次', align: 'center', render: (v) => fmt(v) },
     { title: '業績', dataIndex: '業績', align: 'right', render: (v) => money(v) },
   ];
@@ -333,7 +333,7 @@ export default function TableAnalysis() {
               <Col xs={12} md={8} lg={4}>
                 <Card className="metric-card" size="small">
                   <Statistic title="自訂桌" value={Number(data.self.桌數)} suffix="桌" valueStyle={{ color: C_SELF }} />
-                  <Text type="secondary" style={{ fontSize: 12 }}>佔 {data.self.桌數佔比}% 桌數・{data.self.幹部數} 位幹部</Text>
+                  <Text type="secondary" style={{ fontSize: 12 }}>佔 {data.self.桌數佔比}% 桌數・{data.self.幹部數} 位公關</Text>
                 </Card>
               </Col>
               <Col xs={12} md={8} lg={4}>
@@ -470,7 +470,7 @@ export default function TableAnalysis() {
             {/* Self tables */}
             <Row gutter={16} style={{ marginTop: 16 }}>
               <Col xs={24} md={12}>
-                <Card title={<span><TeamOutlined /> 自訂桌 依幹部（{data.self_by_cadre.length} 位）</span>} className="chart-card" size="small">
+                <Card title={<span><TeamOutlined /> 自訂桌 依公關（{data.self_by_cadre.length} 位）</span>} className="chart-card" size="small">
                   <Table
                     columns={selfCadreCols}
                     dataSource={data.self_by_cadre.map((r, i) => ({ ...r, idx: i }))}

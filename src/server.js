@@ -239,7 +239,7 @@ const apiDocs = {
     { path: '/stats/cadre-performance', desc: '幹部業績', params: 'month' },
     { path: '/stats/daily-summary', desc: '每日消費彙總', params: 'month 或 start/end' },
     { path: '/stats/table-analysis', desc: '訂桌分析（下滑幹部/流失客戶/建議動作）', params: 'start, end（必需）' },
-    { path: '/stats/gossip-self', desc: '訂桌分析（幹部訂桌 × 自訂桌（排除一線幹部）：總覽/公關排行/經紀人/幹部自訂桌/TOP客戶/日趨勢/多月份比較 monthly）', params: 'start, end（選填，預設近6月）' },
+    { path: '/stats/gossip-self', desc: '訂桌分析（幹部訂桌 × 自訂桌，皆為公關小姐相關：幹部訂桌=公關訂桌有值；自訂桌=cadres.等級「公關」公關自訂，不含其他等級：總覽/公關排行/經紀人/公關自訂/TOP客戶/日趨勢/多月份比較 monthly）', params: 'start, end（選填，預設近6月）' },
     { path: '/stats/gossip-self-details', desc: '訂桌分析明細（一桌一列，含類型/公關/業績/公關費用）', params: 'start, end（選填）' },
     { path: '/customer-relations', desc: '主客名單（60天3次以上）', params: 'start, end（選填）' },
     { path: '/inactive-customers', desc: '40天無來訪客戶' },
@@ -416,14 +416,13 @@ app.get('/api/stats/cadre-table-details', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// ==================== GOSSIP VS SELF TABLES（訂桌分析：公關小姐訂桌 × 自訂桌） ====================
-// 自訂桌範圍：公關訂桌 為空 且 非一線幹部（一線為管理層，不計入自訂桌統計）
+// ==================== 訂桌分析（幹部訂桌 × 自訂桌，皆為公關小姐相關） ====================
+// 幹部訂桌：公關訂桌 有值（公關小姐訂桌）
+// 自訂桌：公關小姐自己開發、自己當幹部 → cadres.等級 = '公關'（不含行政/場部/常董/管理層等非公關數據）
 const AMT_SQL = 'SUM(ds.`現金` + ds.`信用` + ds.`簽帳` + ds.`其它`)';
 const CUST_SQL = "COALESCE(NULLIF(TRIM(ds.`客戶名`), ''), '未知')";
-const HAS_G = 'ds.`公關訂桌` IS NOT NULL AND ds.`公關訂桌` != \'\' ';
-const SELF_RAW = 'ds.`公關訂桌` IS NULL OR ds.`公關訂桌` = \'\' ';
-const NON_FRONT = '(cad.`等級` IS NULL OR cad.`等級` != \'一線\')';
-const HAS_S = '((' + SELF_RAW + ') AND ' + NON_FRONT + ')';
+const HAS_G = 'ds.`公關訂桌` IS NOT NULL AND ds.`公關訂桌` != \'\'';
+const HAS_S = "cad.`等級` = '公關'";
 const CADRE_JOIN = 'LEFT JOIN cadres cad ON ds.`幹部` = cad.`姓名`';
 const SCOPE_WHERE = '(' + HAS_G + ' OR ' + HAS_S + ')';
 const last6mStart = () => new Date(Date.now() - 182 * 86400000).toISOString().slice(0, 10);
@@ -484,7 +483,7 @@ app.get('/api/stats/gossip-self', async (req, res) => {
       'GROUP BY 經紀人 ORDER BY 業績 DESC';
     const [gossipByBroker] = await pool.execute(sqlBroker, [s, e]);
 
-    // 4. Self tables by cadre (excludes 一線)
+    // 4. Self tables by 公關（cadres.等級='公關'：公關自訂）
     const sqlSelfCadre = 'SELECT ' + "COALESCE(NULLIF(TRIM(ds.`幹部`), ''), '未指定') AS 幹部,\n" +
       'COUNT(DISTINCT CONCAT(LEFT(ds.`日期`,10), ' + CUST_SQL + ')) AS 桌數,\n' +
       'SUM(ds.`業績`) AS 業績, ' + AMT_SQL + ' AS 總消費,\n' +
@@ -495,7 +494,7 @@ app.get('/api/stats/gossip-self', async (req, res) => {
       'GROUP BY 幹部 ORDER BY 業績 DESC';
     const [selfByCadre] = await pool.execute(sqlSelfCadre, [s, e]);
 
-    // 5. Self top customers (excludes 一線)
+    // 5. Self top customers（公關自訂）
     const sqlSelfTop = 'SELECT ' + CUST_SQL + ' AS 客戶名,\n' +
       "COALESCE(NULLIF(TRIM(ds.`幹部`), ''), '未指定') AS 幹部,\n" +
       'COUNT(DISTINCT LEFT(ds.`日期`,10)) AS 訪次,\n' +
