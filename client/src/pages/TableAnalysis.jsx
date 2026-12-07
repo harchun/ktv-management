@@ -102,13 +102,26 @@ export default function TableAnalysis() {
       ...data.self_top_customers.map((r) => [r.客戶名, r.幹部, Number(r.訪次), Number(r.業績)]),
     ]), '總覽');
 
+    const exDelta = (r, key, isPct) => {
+      if (r.月份 === currentMonth) return '進行中';
+      const v = r[key];
+      if (v === null || v === undefined) return '';
+      if (v === 0) return '持平';
+      return (v > 0 ? '▲ ' : '▼ ') + (isPct ? (v > 0 ? '+' : '') + v.toFixed(1) + '%' : String(Math.abs(v)));
+    };
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-      ['多月份比較：幹部訂桌 × 自訂桌'],
-      [],
-      ['月份', '幹部桌數', '幹部業績', '自訂桌數', '自訂業績', '總業績', '幹部佔比%', '月增率%'],
+      ['幹部訂桌・每月升降'],
+      ['月份', '桌數', '桌數月增', '業績', '業績月增'],
       ...[...monthlyRows].reverse().map((r) => [
-        r.月份 + (r.月份 === currentMonth ? '（進行中）' : ''), r.公關桌數, r.公關業績, r.自訂桌數, r.自訂業績, r.總業績,
-        r.公關業績佔比, r.月份 === currentMonth ? '進行中' : (r.月增率 === null ? '' : r.月增率.toFixed(1)),
+        r.月份 + (r.月份 === currentMonth ? '（進行中）' : ''), r.公關桌數, exDelta(r, '幹部桌數月增', false),
+        r.公關業績, exDelta(r, '幹部業績月增率', true),
+      ]),
+      [],
+      ['自訂桌・每月升降'],
+      ['月份', '桌數', '桌數月增', '業績', '業績月增'],
+      ...[...monthlyRows].reverse().map((r) => [
+        r.月份 + (r.月份 === currentMonth ? '（進行中）' : ''), r.自訂桌數, exDelta(r, '自訂桌數月增', false),
+        r.自訂業績, exDelta(r, '自訂業績月增率', true),
       ]),
     ]), '多月份比較');
 
@@ -218,43 +231,61 @@ export default function TableAnalysis() {
       const prev = i > 0 ? Number(asc[i - 1].公關業績) + Number(asc[i - 1].自訂業績) : null;
       const mom = (prev && prev > 0) ? ((total - prev) / prev * 100) : null;
       const share = total > 0 ? Math.round(Number(row.公關業績) / total * 1000) / 10 : 0;
+      // 各類別月增（桌數=絕對差、業績=%）
+      let 幹部桌數月增 = null, 自訂桌數月增 = null, 幹部業績月增率 = null, 自訂業績月增率 = null;
+      if (i > 0) {
+        幹部桌數月增 = Number(row.公關桌數) - Number(asc[i - 1].公關桌數);
+        自訂桌數月增 = Number(row.自訂桌數) - Number(asc[i - 1].自訂桌數);
+        const pg = Number(asc[i - 1].公關業績), ps = Number(asc[i - 1].自訂業績);
+        幹部業績月增率 = pg > 0 ? ((Number(row.公關業績) - pg) / pg * 100) : null;
+        自訂業績月增率 = ps > 0 ? ((Number(row.自訂業績) - ps) / ps * 100) : null;
+      }
       out.push({
         ...row,
         公關業績: Number(row.公關業績), 自訂業績: Number(row.自訂業績),
         公關費用: Number(row.公關費用),
         公關桌數: Number(row.公關桌數), 自訂桌數: Number(row.自訂桌數),
         總業績: total, 公關業績佔比: share, 月增率: mom,
+        幹部桌數月增, 自訂桌數月增, 幹部業績月增率, 自訂業績月增率,
       });
     });
     return out.reverse();
   }, [data]);
 
   const currentMonth = dayjs().format('YYYY-MM');
-  const monthlyCols = [
+  const monthCell = (v) => (
+    <Space size={4}>
+      <Text style={{ opacity: v === currentMonth ? 0.5 : 1 }}>{v}</Text>
+      {v === currentMonth ? <Tag color="default">進行中</Tag> : null}
+    </Space>
+  );
+  // 升降 cell：綠色▲升 / 紅色▼降 / 灰→持平；v=null 顯示 —
+  const deltaCell = (v, isPct) => {
+    if (v === null || v === undefined) return <Text type="secondary">—</Text>;
+    if (v === 0) return <Text type="secondary">→ 0{isPct ? '%' : ''}</Text>;
+    const up = v > 0;
+    const txt = isPct ? `${up ? '+' : ''}${v.toFixed(1)}%` : String(Math.abs(v));
+    return (
+      <Text style={{ color: up ? '#52c41a' : '#ff7875', fontSize: 12 }}>
+        {up ? '▲ +' : '▼ -'}{txt}
+      </Text>
+    );
+  };
+  const makeMonthCols = (tKey, pKey, dKey, rKey) => [
+    { title: '月份', dataIndex: '月份', width: 130, render: monthCell },
+    { title: '桌數', dataIndex: tKey, align: 'center', render: (v) => fmt(v) },
     {
-      title: '月份', dataIndex: '月份', width: 130,
-      render: (v) => (
-        <Space size={4}>
-          <Text style={{ opacity: v === currentMonth ? 0.5 : 1 }}>{v}</Text>
-          {v === currentMonth ? <Tag color="default">進行中</Tag> : null}
-        </Space>
-      ),
+      title: '桌數月增', dataIndex: dKey, align: 'center',
+      render: (v, r) => (r.月份 === currentMonth ? <Tag color="default">進行中</Tag> : deltaCell(v, false)),
     },
-    { title: '幹部桌數', dataIndex: '公關桌數', align: 'center', render: (v) => fmt(v) },
-    { title: '幹部業績', dataIndex: '公關業績', align: 'right', render: (v) => money(v) },
-    { title: '自訂桌數', dataIndex: '自訂桌數', align: 'center', render: (v) => fmt(v) },
-    { title: '自訂業績', dataIndex: '自訂業績', align: 'right', render: (v) => money(v) },
-    { title: '總業績', dataIndex: '總業績', align: 'right', render: (v) => <Text strong>{money(v)}</Text> },
-    { title: '幹部佔比', dataIndex: '公關業績佔比', align: 'center', render: (v) => <Tag color="magenta">{v}%</Tag> },
+    { title: '業績', dataIndex: pKey, align: 'right', render: (v) => money(v) },
     {
-      title: '月增率', dataIndex: '月增率', align: 'center',
-      render: (v, r) => (r.月份 === currentMonth
-        ? <Tag color="default">進行中</Tag>
-        : (v === null
-          ? <Text type="secondary">—</Text>
-          : <Tag color={v >= 0 ? 'green' : 'red'}>{v >= 0 ? '+' : ''}{v.toFixed(1)}%</Tag>)),
+      title: '業績月增', dataIndex: rKey, align: 'center',
+      render: (v, r) => (r.月份 === currentMonth ? <Tag color="default">進行中</Tag> : deltaCell(v, true)),
     },
   ];
+  const 幹部MonthlyCols = makeMonthCols('公關桌數', '公關業績', '幹部桌數月增', '幹部業績月增率');
+  const 自訂MonthlyCols = makeMonthCols('自訂桌數', '自訂業績', '自訂桌數月增', '自訂業績月增率');
 
 
   const pieData = useMemo(() => {
@@ -429,16 +460,27 @@ export default function TableAnalysis() {
                       <Line yAxisId="pct" type="monotone" dataKey="公關業績佔比" name="幹部業績佔比" stroke="#f39c12" strokeWidth={2} dot={{ r: 3 }} />
                     </ComposedChart>
                   </ResponsiveContainer>
+                  <Text strong style={{ color: C_GOSSIP, display: 'block', marginTop: 12 }}>幹部訂桌・每月升降</Text>
                   <Table
-                    columns={monthlyCols}
+                    columns={幹部MonthlyCols}
                     dataSource={monthlyRows}
                     rowKey="月份"
                     pagination={false}
                     size="small"
-                    style={{ marginTop: 12 }}
+                    style={{ marginTop: 4 }}
                     locale={{ emptyText: '選定的月份沒有資料' }}
                   />
-                  <Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 8 }}>※ 當前月（{currentMonth}）未跑完，桌數/業績/月增率僅供參考</Text>
+                  <Text strong style={{ color: C_SELF, display: 'block', marginTop: 12 }}>自訂桌・每月升降</Text>
+                  <Table
+                    columns={自訂MonthlyCols}
+                    dataSource={monthlyRows}
+                    rowKey="月份"
+                    pagination={false}
+                    size="small"
+                    style={{ marginTop: 4 }}
+                    locale={{ emptyText: '選定的月份沒有資料' }}
+                  />
+                  <Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 8 }}>▲升／▼降 為相對上一個月；※ 當前月（{currentMonth}）未跑完僅供參考</Text>
                 </Card>
               </Col>
             </Row>
