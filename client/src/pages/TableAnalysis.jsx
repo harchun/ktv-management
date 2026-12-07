@@ -105,9 +105,9 @@ export default function TableAnalysis() {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
       ['多月份比較：幹部訂桌 × 自訂桌'],
       [],
-      ['月份', '幹部桌數', '幹部業績', '公關費用', '自訂桌數', '自訂業績', '總業績', '幹部佔比%', '月增率%'],
+      ['月份', '幹部桌數', '幹部業績', '自訂桌數', '自訂業績', '總業績', '幹部佔比%', '月增率%'],
       ...[...monthlyRows].reverse().map((r) => [
-        r.月份 + (r.月份 === currentMonth ? '（進行中）' : ''), r.公關桌數, r.公關業績, r.公關費用, r.自訂桌數, r.自訂業績, r.總業績,
+        r.月份 + (r.月份 === currentMonth ? '（進行中）' : ''), r.公關桌數, r.公關業績, r.自訂桌數, r.自訂業績, r.總業績,
         r.公關業績佔比, r.月份 === currentMonth ? '進行中' : (r.月增率 === null ? '' : r.月增率.toFixed(1)),
       ]),
     ]), '多月份比較');
@@ -242,7 +242,6 @@ export default function TableAnalysis() {
     },
     { title: '幹部桌數', dataIndex: '公關桌數', align: 'center', render: (v) => fmt(v) },
     { title: '幹部業績', dataIndex: '公關業績', align: 'right', render: (v) => money(v) },
-    { title: '公關費用', dataIndex: '公關費用', align: 'right', render: (v) => money(v) },
     { title: '自訂桌數', dataIndex: '自訂桌數', align: 'center', render: (v) => fmt(v) },
     { title: '自訂業績', dataIndex: '自訂業績', align: 'right', render: (v) => money(v) },
     { title: '總業績', dataIndex: '總業績', align: 'right', render: (v) => <Text strong>{money(v)}</Text> },
