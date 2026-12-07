@@ -107,7 +107,7 @@ export default function TableAnalysis() {
       const v = r[key];
       if (v === null || v === undefined) return '';
       if (v === 0) return '持平';
-      return (v > 0 ? '▲ ' : '▼ ') + (isPct ? (v > 0 ? '+' : '') + v.toFixed(1) + '%' : String(Math.abs(v)));
+      return (v > 0 ? '▲ +' : '▼ -') + (isPct ? Math.abs(v).toFixed(1) + '%' : String(Math.abs(v)));
     };
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
       ['幹部訂桌・每月升降'],
@@ -264,7 +264,7 @@ export default function TableAnalysis() {
     if (v === null || v === undefined) return <Text type="secondary">—</Text>;
     if (v === 0) return <Text type="secondary">→ 0{isPct ? '%' : ''}</Text>;
     const up = v > 0;
-    const txt = isPct ? `${up ? '+' : ''}${v.toFixed(1)}%` : String(Math.abs(v));
+    const txt = isPct ? `${Math.abs(v).toFixed(1)}%` : String(Math.abs(v));
     return (
       <Text style={{ color: up ? '#52c41a' : '#ff7875', fontSize: 12 }}>
         {up ? '▲ +' : '▼ -'}{txt}
