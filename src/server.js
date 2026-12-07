@@ -239,6 +239,8 @@ const apiDocs = {
     { path: '/stats/cadre-performance', desc: '幹部業績', params: 'month' },
     { path: '/stats/daily-summary', desc: '每日消費彙總', params: 'month 或 start/end' },
     { path: '/stats/table-analysis', desc: '訂桌分析（下滑幹部/流失客戶/建議動作）', params: 'start, end（必需）' },
+    { path: '/stats/gossip-self', desc: '訂桌分析（公關小姐訂桌 × 自訂桌（排除一線幹部）：總覽/公關排行/經紀人/幹部自訂桌/TOP客戶/日趨勢/多月份比較 monthly）', params: 'start, end（選填，預設近6月）' },
+    { path: '/stats/gossip-self-details', desc: '訂桌分析明細（一桌一列，含類型/公關/業績/公關費用）', params: 'start, end（選填）' },
     { path: '/customer-relations', desc: '主客名單（60天3次以上）', params: 'start, end（選填）' },
     { path: '/inactive-customers', desc: '40天無來訪客戶' },
     { path: '/daily-sales', desc: '每日銷售明細（全量逐筆）', params: 'start, end（選填）' },
@@ -412,6 +414,157 @@ app.get('/api/stats/cadre-table-details', async (req, res) => {
     const [rows] = await pool.execute(sql, params);
     res.json(rows);
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ==================== GOSSIP VS SELF TABLES（訂桌分析：公關小姐訂桌 × 自訂桌） ====================
+// 自訂桌範圍：公關訂桌 為空 且 非一線幹部（一線為管理層，不計入自訂桌統計）
+const AMT_SQL = 'SUM(ds.`現金` + ds.`信用` + ds.`簽帳` + ds.`其它`)';
+const CUST_SQL = "COALESCE(NULLIF(TRIM(ds.`客戶名`), ''), '未知')";
+const HAS_G = 'ds.`公關訂桌` IS NOT NULL AND ds.`公關訂桌` != \'\' ';
+const SELF_RAW = 'ds.`公關訂桌` IS NULL OR ds.`公關訂桌` = \'\' ';
+const NON_FRONT = '(cad.`等級` IS NULL OR cad.`等級` != \'一線\')';
+const HAS_S = '((' + SELF_RAW + ') AND ' + NON_FRONT + ')';
+const CADRE_JOIN = 'LEFT JOIN cadres cad ON ds.`幹部` = cad.`姓名`';
+const SCOPE_WHERE = '(' + HAS_G + ' OR ' + HAS_S + ')';
+const last6mStart = () => new Date(Date.now() - 182 * 86400000).toISOString().slice(0, 10);
+const G_SELF_DEFAULT = () => ({ s: last6mStart(), e: new Date().toISOString().slice(0, 10) });
+
+app.get('/api/stats/gossip-self', async (req, res) => {
+  try {
+    const s = req.query.start || G_SELF_DEFAULT().s;
+    const e = req.query.end || G_SELF_DEFAULT().e;
+    const range = 'LEFT(ds.`日期`,10) BETWEEN ? AND ?';
+
+    // 1. Overview by type
+    const sqlType = 'SELECT CASE WHEN ' + HAS_G + " THEN 'gossip' ELSE 'self' END AS t,\n" +
+      'COUNT(*) AS 紀錄數,\n' +
+      'COUNT(DISTINCT CONCAT(LEFT(ds.`日期`,10), ' + CUST_SQL + ')) AS 桌數,\n' +
+      'SUM(ds.`業績`) AS 業績, ' + AMT_SQL + ' AS 總消費,\n' +
+      'SUM(ds.`公關費用`) AS 公關費用, SUM(ds.`包廂費`) AS 包廂費,\n' +
+      'COUNT(DISTINCT ' + CUST_SQL + ') AS 顧客數,\n' +
+      'COUNT(DISTINCT ds.`幹部`) AS 幹部數,\n' +
+      'COUNT(DISTINCT ds.`公關訂桌`) AS 公關數\n' +
+      'FROM daily_sales ds\n' + CADRE_JOIN + '\n' +
+      'WHERE ' + SCOPE_WHERE + ' AND ' + range + '\n' +
+      'GROUP BY t';
+    const [typeRows] = await pool.execute(sqlType, [s, e]);
+    const m = {};
+    typeRows.forEach((r) => { m[r.t] = r; });
+    const g = m.gossip || {}, sf = m.self || {};
+    const totalTables = Number(g.桌數 || 0) + Number(sf.桌數 || 0);
+    const totalPerf = Number(g.業績 || 0) + Number(sf.業績 || 0);
+    const pct = (a, b) => (b > 0 ? Math.round((Number(a || 0) / b) * 1000) / 10 : 0);
+
+    // 2. Gossip ranking
+    const sqlGossip = 'SELECT ds.`公關訂桌` AS 公關編號,\n' +
+      "COALESCE(NULLIF(g.`姓名`, ''), g.`暱稱`, '未建檔') AS 姓名,\n" +
+      'g.`暱稱` AS 暱稱, g.`經紀人`,\n' +
+      'COUNT(DISTINCT CONCAT(LEFT(ds.`日期`,10), ' + CUST_SQL + ')) AS 桌數,\n' +
+      'SUM(ds.`業績`) AS 業績, ' + AMT_SQL + ' AS 總消費,\n' +
+      'SUM(ds.`公關費用`) AS 公關費用,\n' +
+      'COUNT(DISTINCT ' + CUST_SQL + ') AS 顧客數,\n' +
+      'COUNT(DISTINCT ds.`幹部`) AS 幹部數,\n' +
+      'MAX(LEFT(ds.`日期`,10)) AS 最後訂桌,\n' +
+      'GROUP_CONCAT(DISTINCT ' + CUST_SQL + " SEPARATOR '、') AS 客戶列表\n" +
+      'FROM daily_sales ds\n' +
+      'LEFT JOIN gossip g ON ds.`公關訂桌` = g.`公關編號`\n' +
+      'WHERE ' + HAS_G + ' AND ' + range + '\n' +
+      'GROUP BY ds.`公關訂桌`, g.`姓名`, g.`暱稱`, g.`經紀人`\n' +
+      'ORDER BY 業績 DESC';
+    const [gossipRanking] = await pool.execute(sqlGossip, [s, e]);
+
+    // 3. Gossip by broker
+    const sqlBroker = 'SELECT ' + "COALESCE(NULLIF(g.`經紀人`, ''), '無經紀人') AS 經紀人,\n" +
+      'COUNT(DISTINCT ds.`公關訂桌`) AS 公關數,\n' +
+      'COUNT(DISTINCT CONCAT(LEFT(ds.`日期`,10), ' + CUST_SQL + ')) AS 桌數,\n' +
+      'SUM(ds.`業績`) AS 業績, SUM(ds.`公關費用`) AS 公關費用\n' +
+      'FROM daily_sales ds\n' +
+      'LEFT JOIN gossip g ON ds.`公關訂桌` = g.`公關編號`\n' +
+      'WHERE ' + HAS_G + ' AND ' + range + '\n' +
+      'GROUP BY 經紀人 ORDER BY 業績 DESC';
+    const [gossipByBroker] = await pool.execute(sqlBroker, [s, e]);
+
+    // 4. Self tables by cadre (excludes 一線)
+    const sqlSelfCadre = 'SELECT ' + "COALESCE(NULLIF(TRIM(ds.`幹部`), ''), '未指定') AS 幹部,\n" +
+      'COUNT(DISTINCT CONCAT(LEFT(ds.`日期`,10), ' + CUST_SQL + ')) AS 桌數,\n' +
+      'SUM(ds.`業績`) AS 業績, ' + AMT_SQL + ' AS 總消費,\n' +
+      'COUNT(DISTINCT ' + CUST_SQL + ') AS 顧客數,\n' +
+      'GROUP_CONCAT(DISTINCT ' + CUST_SQL + " SEPARATOR '、') AS 客戶列表\n" +
+      'FROM daily_sales ds\n' + CADRE_JOIN + '\n' +
+      'WHERE ' + HAS_S + ' AND ' + range + '\n' +
+      'GROUP BY 幹部 ORDER BY 業績 DESC';
+    const [selfByCadre] = await pool.execute(sqlSelfCadre, [s, e]);
+
+    // 5. Self top customers (excludes 一線)
+    const sqlSelfTop = 'SELECT ' + CUST_SQL + ' AS 客戶名,\n' +
+      "COALESCE(NULLIF(TRIM(ds.`幹部`), ''), '未指定') AS 幹部,\n" +
+      'COUNT(DISTINCT LEFT(ds.`日期`,10)) AS 訪次,\n' +
+      'SUM(ds.`業績`) AS 業績, ' + AMT_SQL + ' AS 總消費\n' +
+      'FROM daily_sales ds\n' + CADRE_JOIN + '\n' +
+      'WHERE ' + HAS_S + ' AND ' + range + '\n' +
+      'GROUP BY 客戶名, 幹部 ORDER BY 業績 DESC LIMIT 20';
+    const [selfTopCustomers] = await pool.execute(sqlSelfTop, [s, e]);
+
+    // 6. Daily trend
+    const sqlDaily = 'SELECT LEFT(ds.`日期`,10) AS 日期,\n' +
+      'COUNT(DISTINCT CASE WHEN ' + HAS_G + ' THEN ' + CUST_SQL + ' END) AS 公關桌數,\n' +
+      'COUNT(DISTINCT CASE WHEN ' + HAS_S + ' THEN ' + CUST_SQL + ' END) AS 自訂桌數,\n' +
+      'SUM(CASE WHEN ' + HAS_G + ' THEN ds.`業績` ELSE 0 END) AS 公關業績,\n' +
+      'SUM(CASE WHEN ' + HAS_S + ' THEN ds.`業績` ELSE 0 END) AS 自訂業績\n' +
+      'FROM daily_sales ds\n' + CADRE_JOIN + '\n' +
+      'WHERE ' + SCOPE_WHERE + ' AND ' + range + '\n' +
+      'GROUP BY 日期 ORDER BY 日期';
+    const [daily] = await pool.execute(sqlDaily, [s, e]);
+
+    // 7. Monthly comparison（多月份比較）
+    const sqlMonthly = 'SELECT LEFT(ds.`日期`,7) AS 月份,\n' +
+      'COUNT(DISTINCT CASE WHEN ' + HAS_G + ' THEN CONCAT(LEFT(ds.`日期`,10), ' + CUST_SQL + ') END) AS 公關桌數,\n' +
+      'SUM(CASE WHEN ' + HAS_G + ' THEN ds.`業績` ELSE 0 END) AS 公關業績,\n' +
+      'SUM(CASE WHEN ' + HAS_G + ' THEN ds.`公關費用` ELSE 0 END) AS 公關費用,\n' +
+      'COUNT(DISTINCT CASE WHEN ' + HAS_S + ' THEN CONCAT(LEFT(ds.`日期`,10), ' + CUST_SQL + ') END) AS 自訂桌數,\n' +
+      'SUM(CASE WHEN ' + HAS_S + ' THEN ds.`業績` ELSE 0 END) AS 自訂業績\n' +
+      'FROM daily_sales ds\n' + CADRE_JOIN + '\n' +
+      'WHERE ' + SCOPE_WHERE + ' AND ' + range + '\n' +
+      'GROUP BY 月份 ORDER BY 月份';
+    const [monthly] = await pool.execute(sqlMonthly, [s, e]);
+
+    res.json({
+      period: { start: s, end: e },
+      gossip: { 紀錄數: g.紀錄數 || 0, 桌數: g.桌數 || 0, 業績: g.業績 || 0, 總消費: g.總消費 || 0, 公關費用: g.公關費用 || 0, 包廂費: g.包廂費 || 0, 顧客數: g.顧客數 || 0, 公關數: g.公關數 || 0, 桌數佔比: pct(g.桌數, totalTables), 業績佔比: pct(g.業績, totalPerf) },
+      self: { 紀錄數: sf.紀錄數 || 0, 桌數: sf.桌數 || 0, 業績: sf.業績 || 0, 總消費: sf.總消費 || 0, 顧客數: sf.顧客數 || 0, 幹部數: sf.幹部數 || 0, 桌數佔比: pct(sf.桌數, totalTables), 業績佔比: pct(sf.業績, totalPerf) },
+      total: { 桌數: totalTables, 業績: totalPerf },
+      gossip_ranking: gossipRanking,
+      gossip_by_broker: gossipByBroker,
+      self_by_cadre: selfByCadre,
+      self_top_customers: selfTopCustomers,
+      daily,
+      monthly,
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/api/stats/gossip-self-details', async (req, res) => {
+  try {
+    const s = req.query.start || G_SELF_DEFAULT().s;
+    const e = req.query.end || G_SELF_DEFAULT().e;
+    const sqlDetails = 'SELECT LEFT(ds.`日期`,10) AS 日期, ' + CUST_SQL + ' AS 客戶名,\n' +
+      "COALESCE(NULLIF(TRIM(ds.`幹部`), ''), '未指定') AS 幹部,\n" +
+      "CASE WHEN " + HAS_G + " THEN '公關訂桌' ELSE '自訂桌' END AS 類型,\n" +
+      "COALESCE(NULLIF(g.`姓名`, ''), g.`暱稱`) AS 公關,\n" +
+      'g.`經紀人`,\n' +
+      AMT_SQL + ' AS 總消費,\n' +
+      'SUM(ds.`業績`) AS 業績,\n' +
+      'SUM(ds.`公關費用`) AS 公關費用,\n' +
+      'SUM(ds.`包廂費`) AS 包廂費\n' +
+      'FROM daily_sales ds\n' +
+      'LEFT JOIN gossip g ON ds.`公關訂桌` = g.`公關編號`\n' +
+      CADRE_JOIN + '\n' +
+      'WHERE ' + SCOPE_WHERE + ' AND LEFT(ds.`日期`,10) BETWEEN ? AND ?\n' +
+      'GROUP BY 日期, 客戶名, 幹部, ds.`公關訂桌`, g.`姓名`, g.`經紀人`\n' +
+      'ORDER BY 日期 DESC';
+    const [rows] = await pool.execute(sqlDetails, [s, e]);
+    res.json(rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ==================== TABLE ANALYSIS (警覺項目) ====================
