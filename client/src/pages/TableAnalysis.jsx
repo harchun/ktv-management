@@ -77,14 +77,14 @@ export default function TableAnalysis() {
     const wb = XLSX.utils.book_new();
 
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-      ['訂桌分析：公關小姐訂桌 × 自訂桌'],
+      ['訂桌分析：幹部訂桌 × 自訂桌'],
       [`期間：${p.start} ~ ${p.end}`],
       [],
       ['類型', '桌數', '紀錄數', '業績', '總消費', '公關費用', '顧客數', '桌數佔比%'],
-      ['公關小姐訂桌', Number(data.gossip.桌數), data.gossip.紀錄數, Number(data.gossip.業績), Number(data.gossip.總消費), Number(data.gossip.公關費用), data.gossip.顧客數, data.gossip.桌數佔比],
+      ['幹部訂桌', Number(data.gossip.桌數), data.gossip.紀錄數, Number(data.gossip.業績), Number(data.gossip.總消費), Number(data.gossip.公關費用), data.gossip.顧客數, data.gossip.桌數佔比],
       ['自訂桌', Number(data.self.桌數), data.self.紀錄數, Number(data.self.業績), Number(data.self.總消費), '', data.self.顧客數, data.self.桌數佔比],
       [],
-      ['公關小姐排行'],
+      ['幹部訂桌・公關小姐排行'],
       ['公關', '姓名/暱稱', '經紀人', '桌數', '業績', '公關費用', '費用率%', '顧客數', '幹部數', '最後訂桌'],
       ...data.gossip_ranking.map((r) => [
         r.公關編號, r.姓名, r.經紀人 || '無', Number(r.桌數), Number(r.業績), Number(r.公關費用),
@@ -102,9 +102,9 @@ export default function TableAnalysis() {
     ]), '總覽');
 
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-      ['多月份比較（自訂桌不含一線幹部）'],
+      ['多月份比較：幹部訂桌 × 自訂桌'],
       [],
-      ['月份', '公關桌數', '公關業績', '公關費用', '自訂桌數', '自訂業績', '總業績', '公關佔比%', '月增率%'],
+      ['月份', '幹部桌數', '幹部業績', '公關費用', '自訂桌數', '自訂業績', '總業績', '幹部佔比%', '月增率%'],
       ...[...monthlyRows].reverse().map((r) => [
         r.月份, r.公關桌數, r.公關業績, r.公關費用, r.自訂桌數, r.自訂業績, r.總業績,
         r.公關業績佔比, r.月增率 === null ? '' : r.月增率.toFixed(1),
@@ -112,7 +112,7 @@ export default function TableAnalysis() {
     ]), '多月份比較');
 
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-      ['日期', '公關桌數', '自訂桌數', '公關業績', '自訂業績'],
+      ['日期', '幹部桌數', '自訂桌數', '幹部業績', '自訂業績'],
       ...data.daily.map((d) => [d.日期, Number(d.公關桌數), Number(d.自訂桌數), Number(d.公關業績), Number(d.自訂業績)]),
     ]), '每日趨勢');
 
@@ -133,7 +133,7 @@ export default function TableAnalysis() {
     ]), '明細');
 
     const safe = `${p.start}~${p.end}`.replace(/[/\\:?*"<>|~]/g, '-');
-    XLSX.writeFile(wb, `訂桌分析_公關vs自訂_${safe}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.writeFile(wb, `訂桌分析_幹部訂桌vs自訂桌_${safe}_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
   // ---------------- columns ----------------
@@ -222,13 +222,13 @@ export default function TableAnalysis() {
 
   const monthlyCols = [
     { title: '月份', dataIndex: '月份', width: 90 },
-    { title: '公關桌數', dataIndex: '公關桌數', align: 'center', render: (v) => fmt(v) },
-    { title: '公關業績', dataIndex: '公關業績', align: 'right', render: (v) => money(v) },
+    { title: '幹部桌數', dataIndex: '公關桌數', align: 'center', render: (v) => fmt(v) },
+    { title: '幹部業績', dataIndex: '公關業績', align: 'right', render: (v) => money(v) },
     { title: '公關費用', dataIndex: '公關費用', align: 'right', render: (v) => money(v) },
     { title: '自訂桌數', dataIndex: '自訂桌數', align: 'center', render: (v) => fmt(v) },
     { title: '自訂業績', dataIndex: '自訂業績', align: 'right', render: (v) => money(v) },
     { title: '總業績', dataIndex: '總業績', align: 'right', render: (v) => <Text strong>{money(v)}</Text> },
-    { title: '公關佔比', dataIndex: '公關業績佔比', align: 'center', render: (v) => <Tag color="magenta">{v}%</Tag> },
+    { title: '幹部佔比', dataIndex: '公關業績佔比', align: 'center', render: (v) => <Tag color="magenta">{v}%</Tag> },
     {
       title: '月增率', dataIndex: '月增率', align: 'center',
       render: (v) => (v === null
@@ -241,7 +241,7 @@ export default function TableAnalysis() {
   const pieData = useMemo(() => {
     if (!data) return [];
     return [
-      { name: '公關小姐訂桌', value: Number(data.gossip.桌數), color: C_GOSSIP },
+      { name: '幹部訂桌', value: Number(data.gossip.桌數), color: C_GOSSIP },
       { name: '自訂桌', value: Number(data.self.桌數), color: C_SELF },
     ];
   }, [data]);
@@ -256,7 +256,7 @@ export default function TableAnalysis() {
         <div className="ta-header">
           <div>
             <Title level={2} className="ta-title">訂桌分析</Title>
-            <Text style={{ color: 'rgba(255,255,255,0.75)' }}>公關小姐訂桌 × 自訂桌（不含一線幹部）・多月份比較</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.75)' }}>幹部訂桌 × 自訂桌・多月份比較</Text>
           </div>
           <Space wrap>
             <DatePicker.RangePicker
@@ -314,13 +314,13 @@ export default function TableAnalysis() {
             <Row gutter={16}>
               <Col xs={12} md={8} lg={4}>
                 <Card className="metric-card" size="small">
-                  <Statistic title="公關小姐訂桌" value={Number(data.gossip.桌數)} suffix="桌" valueStyle={{ color: C_GOSSIP }} />
+                  <Statistic title="幹部訂桌" value={Number(data.gossip.桌數)} suffix="桌" valueStyle={{ color: C_GOSSIP }} />
                   <Text type="secondary" style={{ fontSize: 12 }}>佔 {data.gossip.桌數佔比}% 桌數・{data.gossip.公關數} 位公關</Text>
                 </Card>
               </Col>
               <Col xs={12} md={8} lg={4}>
                 <Card className="metric-card" size="small">
-                  <Statistic title="公關訂桌業績" value={Number(data.gossip.業績)} prefix="NT$" valueStyle={{ color: C_GOSSIP }} />
+                  <Statistic title="幹部訂桌業績" value={Number(data.gossip.業績)} prefix="NT$" valueStyle={{ color: C_GOSSIP }} />
                   <Text type="secondary" style={{ fontSize: 12 }}>佔 {data.gossip.業績佔比}% 業績</Text>
                 </Card>
               </Col>
@@ -353,7 +353,7 @@ export default function TableAnalysis() {
             {/* Charts */}
             <Row gutter={16} style={{ marginTop: 16 }}>
               <Col xs={24} md={12}>
-                <Card title={<span><BarChartOutlined /> 每日桌數（公關 vs 自訂）</span>} className="chart-card" size="small">
+                <Card title={<span><BarChartOutlined /> 每日桌數（幹部訂桌 vs 自訂桌）</span>} className="chart-card" size="small">
                   <ResponsiveContainer width="100%" height={240}>
                     <ComposedChart data={data.daily}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#333" />
@@ -364,14 +364,14 @@ export default function TableAnalysis() {
                         contentStyle={{ background: 'rgba(26,26,46,.95)', border: '1px solid #333', borderRadius: 6 }}
                       />
                       <Legend />
-                      <Bar dataKey="公關桌數" name="公關小姐訂桌" stackId="a" fill={C_GOSSIP} />
+                      <Bar dataKey="公關桌數" name="幹部訂桌" stackId="a" fill={C_GOSSIP} />
                       <Bar dataKey="自訂桌數" name="自訂桌" stackId="a" fill={C_SELF} />
                     </ComposedChart>
                   </ResponsiveContainer>
                 </Card>
               </Col>
               <Col xs={24} md={12}>
-                <Card title={<span><BarChartOutlined /> 每日業績趨勢（公關 vs 自訂）</span>} className="chart-card" size="small">
+                <Card title={<span><BarChartOutlined /> 每日業績趨勢（幹部訂桌 vs 自訂桌）</span>} className="chart-card" size="small">
                   <ResponsiveContainer width="100%" height={240}>
                     <ComposedChart data={data.daily}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#333" />
@@ -382,7 +382,7 @@ export default function TableAnalysis() {
                         contentStyle={{ background: 'rgba(26,26,46,.95)', border: '1px solid #333', borderRadius: 6 }}
                       />
                       <Legend />
-                      <Line type="monotone" dataKey="公關業績" name="公關訂桌業績" stroke={C_GOSSIP} strokeWidth={2} dot={false} />
+                      <Line type="monotone" dataKey="公關業績" name="幹部訂桌業績" stroke={C_GOSSIP} strokeWidth={2} dot={false} />
                       <Line type="monotone" dataKey="自訂業績" name="自訂桌業績" stroke={C_SELF} strokeWidth={2} dot={false} />
                     </ComposedChart>
                   </ResponsiveContainer>
@@ -393,7 +393,7 @@ export default function TableAnalysis() {
             {/* Multi-month comparison */}
             <Row gutter={16} style={{ marginTop: 16 }}>
               <Col xs={24}>
-                <Card title={<span><BarChartOutlined /> 多月份比較（{data.monthly.length} 個月・自訂桌不含一線幹部）</span>} className="chart-card" size="small">
+                <Card title={<span><BarChartOutlined /> 多月份比較（{data.monthly.length} 個月）</span>} className="chart-card" size="small">
                   <ResponsiveContainer width="100%" height={260}>
                     <ComposedChart data={monthlyRows}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#333" />
@@ -401,13 +401,13 @@ export default function TableAnalysis() {
                       <YAxis yAxisId="amt" stroke="#888" tickFormatter={(v) => `${Math.round(v / 10000)}萬`} />
                       <YAxis yAxisId="pct" orientation="right" stroke="#888" unit="%" domain={[0, 100]} />
                       <Tooltip
-                        formatter={(v, n) => (n === '公關業績佔比' ? [`${v}%`, n] : [money(v), n])}
+                        formatter={(v, n) => (n === '幹部業績佔比' ? [`${v}%`, n] : [money(v), n])}
                         contentStyle={{ background: 'rgba(26,26,46,.95)', border: '1px solid #333', borderRadius: 6 }}
                       />
                       <Legend />
-                      <Bar yAxisId="amt" dataKey="公關業績" name="公關訂桌業績" fill={C_GOSSIP} />
+                      <Bar yAxisId="amt" dataKey="公關業績" name="幹部訂桌業績" fill={C_GOSSIP} />
                       <Bar yAxisId="amt" dataKey="自訂業績" name="自訂桌業績" fill={C_SELF} />
-                      <Line yAxisId="pct" type="monotone" dataKey="公關業績佔比" name="公關業績佔比" stroke="#f39c12" strokeWidth={2} dot={{ r: 3 }} />
+                      <Line yAxisId="pct" type="monotone" dataKey="公關業績佔比" name="幹部業績佔比" stroke="#f39c12" strokeWidth={2} dot={{ r: 3 }} />
                     </ComposedChart>
                   </ResponsiveContainer>
                   <Table
@@ -426,7 +426,7 @@ export default function TableAnalysis() {
             {/* Gossip ranking */}
             <Row gutter={16} style={{ marginTop: 16 }}>
               <Col xs={24} md={16}>
-                <Card title={<span><CrownOutlined /> 公關小姐訂桌排行（{data.gossip_ranking.length} 位）</span>} className="chart-card" size="small">
+                <Card title={<span><CrownOutlined /> 幹部訂桌・公關小姐排行（{data.gossip_ranking.length} 位）</span>} className="chart-card" size="small">
                   <Table
                     columns={gossipCols}
                     dataSource={data.gossip_ranking.map((r, i) => ({ ...r, idx: i }))}
@@ -434,7 +434,7 @@ export default function TableAnalysis() {
                     pagination={{ pageSize: 8, size: 'small' }}
                     size="small"
                     scroll={{ x: 900 }}
-                    locale={{ emptyText: '本期無公關訂桌紀錄' }}
+                    locale={{ emptyText: '本期無幹部訂桌紀錄' }}
                   />
                 </Card>
               </Col>

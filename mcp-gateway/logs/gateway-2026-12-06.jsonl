@@ -1,0 +1,21 @@
+{"ts":"2026-12-06T19:19:07.142Z","event":"start","port":3011,"upstream":"http://127.0.0.1:3010/mcp","keys":1}
+{"ts":"2026-12-06T19:19:11.406Z","key":"e2e3e8…","method":"initialize","ok":true,"ms":1}
+{"ts":"2026-12-06T19:20:18.125Z","key":"e2e3e8…","method":"initialize","ok":true,"ms":0}
+{"ts":"2026-12-06T19:20:35.455Z","event":"start","port":3011,"upstream":"http://127.0.0.1:3010/mcp","keys":1}
+{"ts":"2026-12-06T19:20:36.412Z","key":"e2e3e8…","method":"initialize","ok":true,"ms":2}
+{"ts":"2026-12-06T19:21:00.178Z","event":"start","port":3011,"upstream":"http://127.0.0.1:3010/mcp","keys":1}
+{"ts":"2026-12-06T19:21:01.140Z","key":"e2e3e8…","method":"initialize","ok":true,"ms":3}
+{"ts":"2026-12-06T19:21:01.166Z","key":"e2e3e8…","method":"tools/list","tool":null,"ok":true,"up":200,"ms":18}
+{"ts":"2026-12-06T19:21:01.200Z","key":"e2e3e8…","method":"tools/call","tool":"ktv_summary","ok":true,"up":200,"ms":21}
+{"ts":"2026-12-06T19:21:01.208Z","key":"none","ip":"127.0.0.1","method":"POST /mcp","ok":false,"err":"unauthorized"}
+{"ts":"2026-12-06T19:21:01.216Z","key":"bad…","ip":"127.0.0.1","method":"POST /mcp","ok":false,"err":"unauthorized"}
+{"ts":"2026-12-06T19:21:01.234Z","key":"e2e3e8…","method":"tools/list","tool":null,"ok":true,"up":200,"ms":10}
+{"ts":"2026-12-06T19:24:46.177Z","key":"none","ip":"127.0.0.1","method":"POST /mcp","ok":false,"err":"unauthorized"}
+{"ts":"2026-12-06T19:26:38.684Z","key":"e2e3e8…","method":"initialize","ok":true,"ms":1}
+{"ts":"2026-12-06T19:26:39.554Z","key":"e2e3e8…","method":"tools/list","tool":null,"ok":true,"up":200,"ms":6}
+{"ts":"2026-12-06T19:26:40.484Z","key":"e2e3e8…","method":"tools/call","tool":"ktv_table_analysis","ok":true,"up":200,"ms":44}
+{"ts":"2026-12-06T19:26:41.380Z","key":"none","ip":"111.252.98.247, 127.0.0.1","method":"POST /mcp","ok":false,"err":"unauthorized"}
+{"ts":"2026-12-06T19:29:40.193Z","key":"none","ip":"111.252.98.247, 127.0.0.1","method":"POST /mcp","ok":false,"err":"unauthorized"}
+{"ts":"2026-12-06T19:29:43.956Z","key":"e2e3e8…","ip":"111.252.98.247, 127.0.0.1","method":"POST /mcp","ok":false,"err":"unauthorized"}
+{"ts":"2026-12-06T19:29:44.532Z","key":"e2e3e8…","ip":"111.252.98.247, 127.0.0.1","method":"POST /mcp","ok":false,"err":"unauthorized"}
+{"ts":"2026-12-06T19:29:53.128Z","key":"e2e3e8…","method":"initialize","ok":true,"ms":0}

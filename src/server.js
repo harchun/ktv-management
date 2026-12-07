@@ -239,7 +239,7 @@ const apiDocs = {
     { path: '/stats/cadre-performance', desc: '幹部業績', params: 'month' },
     { path: '/stats/daily-summary', desc: '每日消費彙總', params: 'month 或 start/end' },
     { path: '/stats/table-analysis', desc: '訂桌分析（下滑幹部/流失客戶/建議動作）', params: 'start, end（必需）' },
-    { path: '/stats/gossip-self', desc: '訂桌分析（公關小姐訂桌 × 自訂桌（排除一線幹部）：總覽/公關排行/經紀人/幹部自訂桌/TOP客戶/日趨勢/多月份比較 monthly）', params: 'start, end（選填，預設近6月）' },
+    { path: '/stats/gossip-self', desc: '訂桌分析（幹部訂桌 × 自訂桌（排除一線幹部）：總覽/公關排行/經紀人/幹部自訂桌/TOP客戶/日趨勢/多月份比較 monthly）', params: 'start, end（選填，預設近6月）' },
     { path: '/stats/gossip-self-details', desc: '訂桌分析明細（一桌一列，含類型/公關/業績/公關費用）', params: 'start, end（選填）' },
     { path: '/customer-relations', desc: '主客名單（60天3次以上）', params: 'start, end（選填）' },
     { path: '/inactive-customers', desc: '40天無來訪客戶' },
@@ -549,7 +549,7 @@ app.get('/api/stats/gossip-self-details', async (req, res) => {
     const e = req.query.end || G_SELF_DEFAULT().e;
     const sqlDetails = 'SELECT LEFT(ds.`日期`,10) AS 日期, ' + CUST_SQL + ' AS 客戶名,\n' +
       "COALESCE(NULLIF(TRIM(ds.`幹部`), ''), '未指定') AS 幹部,\n" +
-      "CASE WHEN " + HAS_G + " THEN '公關訂桌' ELSE '自訂桌' END AS 類型,\n" +
+      "CASE WHEN " + HAS_G + " THEN '幹部訂桌' ELSE '自訂桌' END AS 類型,\n" +
       "COALESCE(NULLIF(g.`姓名`, ''), g.`暱稱`) AS 公關,\n" +
       'g.`經紀人`,\n' +
       AMT_SQL + ' AS 總消費,\n' +
