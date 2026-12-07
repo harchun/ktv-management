@@ -472,6 +472,20 @@ app.get('/api/stats/gossip-self', async (req, res) => {
       'ORDER BY 業績 DESC';
     const [gossipRanking] = await pool.execute(sqlGossip, [s, e]);
 
+    // 2b. 公關別 顧客重複率（不同來訪日 >= 2 的顧客佔比）
+    const sqlGossipRepeat = 'SELECT t.`pr_no`, SUM(CASE WHEN t.`visits` >= 2 THEN 1 ELSE 0 END) AS `重複顧客` FROM (' +
+      'SELECT ds.`公關訂桌` AS `pr_no`, ' + CUST_SQL + ' AS `cust`, COUNT(DISTINCT LEFT(ds.`日期`,10)) AS `visits` ' +
+      'FROM daily_sales ds WHERE ' + HAS_G + ' AND ' + range +
+      ' GROUP BY ds.`公關訂桌`, ' + CUST_SQL + ') t GROUP BY `pr_no`';
+    const [repeatRows] = await pool.execute(sqlGossipRepeat, [s, e]);
+    const repeatMap = {};
+    repeatRows.forEach((r) => { repeatMap[r.pr_no] = Number(r.重複顧客); });
+    gossipRanking.forEach((row) => {
+      const cust = Number(row.顧客數) || 0;
+      const rep = repeatMap[row.公關編號] || 0;
+      row.重複率 = cust > 0 ? Math.round((rep / cust) * 1000) / 10 : 0;
+    });
+
     // 3. Gossip by broker
     const sqlBroker = 'SELECT ' + "COALESCE(NULLIF(g.`經紀人`, ''), '無經紀人') AS 經紀人,\n" +
       'COUNT(DISTINCT ds.`公關訂桌`) AS 公關數,\n' +

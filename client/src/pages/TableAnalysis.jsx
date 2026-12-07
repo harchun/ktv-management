@@ -85,11 +85,12 @@ export default function TableAnalysis() {
       ['自訂桌', Number(data.self.桌數), data.self.紀錄數, Number(data.self.業績), Number(data.self.總消費), '', data.self.顧客數, data.self.桌數佔比],
       [],
       ['幹部訂桌・公關小姐排行'],
-      ['公關', '姓名/暱稱', '經紀人', '桌數', '業績', '公關費用', '費用率%', '顧客數', '幹部數', '最後訂桌'],
+      ['公關', '姓名/暱稱', '經紀人', '桌數', '業績', '業績/桌', '公關費用', '費用率%', '顧客數', '重複率%', '幹部數', '最後訂桌'],
       ...data.gossip_ranking.map((r) => [
-        r.公關編號, r.姓名, r.經紀人 || '無', Number(r.桌數), Number(r.業績), Number(r.公關費用),
+        r.公關編號, r.姓名, r.經紀人 || '無', Number(r.桌數), Number(r.業績),
+        Math.round(Number(r.業績) / (Number(r.桌數) || 1)), Number(r.公關費用),
         Number(r.業績) > 0 ? (Number(r.公關費用) / Number(r.業績) * 100).toFixed(1) : 0,
-        Number(r.顧客數), Number(r.幹部數), r.最後訂桌,
+        Number(r.顧客數), (r.重複率 ?? 0).toFixed(1), Number(r.幹部數), r.最後訂桌,
       ]),
       [],
       ['自訂桌 依公關'],
@@ -106,8 +107,8 @@ export default function TableAnalysis() {
       [],
       ['月份', '幹部桌數', '幹部業績', '公關費用', '自訂桌數', '自訂業績', '總業績', '幹部佔比%', '月增率%'],
       ...[...monthlyRows].reverse().map((r) => [
-        r.月份, r.公關桌數, r.公關業績, r.公關費用, r.自訂桌數, r.自訂業績, r.總業績,
-        r.公關業績佔比, r.月增率 === null ? '' : r.月增率.toFixed(1),
+        r.月份 + (r.月份 === currentMonth ? '（進行中）' : ''), r.公關桌數, r.公關業績, r.公關費用, r.自訂桌數, r.自訂業績, r.總業績,
+        r.公關業績佔比, r.月份 === currentMonth ? '進行中' : (r.月增率 === null ? '' : r.月增率.toFixed(1)),
       ]),
     ]), '多月份比較');
 
@@ -159,6 +160,7 @@ export default function TableAnalysis() {
     { title: '經紀人', dataIndex: '經紀人', render: (v) => v || <Text type="secondary">無</Text> },
     { title: '桌數', dataIndex: '桌數', align: 'center', render: (v) => fmt(v) },
     { title: '業績', dataIndex: '業績', align: 'right', render: (v) => money(v) },
+    { title: '業績/桌', dataIndex: '業績', align: 'right', render: (v, r) => money(Math.round(Number(v) / (Number(r.桌數) || 1))) },
     {
       title: '公關費用', dataIndex: '公關費用', align: 'right',
       render: (v, r) => {
@@ -172,6 +174,13 @@ export default function TableAnalysis() {
       },
     },
     { title: '顧客數', dataIndex: '顧客數', align: 'center', render: (v) => fmt(v) },
+    {
+      title: '重複率', dataIndex: '重複率', align: 'center', width: 84,
+      render: (v) => {
+        const p2 = Number(v) || 0;
+        return <Text style={{ color: p2 >= 60 ? '#52c41a' : p2 >= 30 ? '#faad14' : '#ff7875' }}>{p2.toFixed(0)}%</Text>;
+      },
+    },
     { title: '最後訂桌', dataIndex: '最後訂桌', width: 100 },
     {
       title: '客戶（部分）', dataIndex: '客戶列表', ellipsis: true,
@@ -220,8 +229,17 @@ export default function TableAnalysis() {
     return out.reverse();
   }, [data]);
 
+  const currentMonth = dayjs().format('YYYY-MM');
   const monthlyCols = [
-    { title: '月份', dataIndex: '月份', width: 90 },
+    {
+      title: '月份', dataIndex: '月份', width: 130,
+      render: (v) => (
+        <Space size={4}>
+          <Text style={{ opacity: v === currentMonth ? 0.5 : 1 }}>{v}</Text>
+          {v === currentMonth ? <Tag color="default">進行中</Tag> : null}
+        </Space>
+      ),
+    },
     { title: '幹部桌數', dataIndex: '公關桌數', align: 'center', render: (v) => fmt(v) },
     { title: '幹部業績', dataIndex: '公關業績', align: 'right', render: (v) => money(v) },
     { title: '公關費用', dataIndex: '公關費用', align: 'right', render: (v) => money(v) },
@@ -231,9 +249,11 @@ export default function TableAnalysis() {
     { title: '幹部佔比', dataIndex: '公關業績佔比', align: 'center', render: (v) => <Tag color="magenta">{v}%</Tag> },
     {
       title: '月增率', dataIndex: '月增率', align: 'center',
-      render: (v) => (v === null
-        ? <Text type="secondary">—</Text>
-        : <Tag color={v >= 0 ? 'green' : 'red'}>{v >= 0 ? '+' : ''}{v.toFixed(1)}%</Tag>),
+      render: (v, r) => (r.月份 === currentMonth
+        ? <Tag color="default">進行中</Tag>
+        : (v === null
+          ? <Text type="secondary">—</Text>
+          : <Tag color={v >= 0 ? 'green' : 'red'}>{v >= 0 ? '+' : ''}{v.toFixed(1)}%</Tag>)),
     },
   ];
 
@@ -419,6 +439,7 @@ export default function TableAnalysis() {
                     style={{ marginTop: 12 }}
                     locale={{ emptyText: '選定的月份沒有資料' }}
                   />
+                  <Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 8 }}>※ 當前月（{currentMonth}）未跑完，桌數/業績/月增率僅供參考</Text>
                 </Card>
               </Col>
             </Row>
@@ -448,21 +469,6 @@ export default function TableAnalysis() {
                       <Tooltip formatter={(v, n) => [`${fmt(v)} 桌（${data.total.桌數 > 0 ? (v / Number(data.total.桌數) * 100).toFixed(1) : 0}%）`, n]} />
                     </PieChart>
                   </ResponsiveContainer>
-                  <div style={{ marginTop: 8 }}>
-                    <Text type="secondary">公關費用依經紀人</Text>
-                    <Table
-                      columns={[
-                        { title: '經紀人', dataIndex: '經紀人', render: (v) => <Text strong>{v}</Text> },
-                        { title: '公關數', dataIndex: '公關數', align: 'center', render: (v) => fmt(v) },
-                        { title: '桌數', dataIndex: '桌數', align: 'center', render: (v) => fmt(v) },
-                        { title: '公關費用', dataIndex: '公關費用', align: 'right', render: (v) => money(v) },
-                      ]}
-                      dataSource={data.gossip_by_broker}
-                      rowKey="經紀人"
-                      pagination={false}
-                      size="small"
-                    />
-                  </div>
                 </Card>
               </Col>
             </Row>
