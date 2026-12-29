@@ -339,7 +339,7 @@ app.get('/api/stats/table-usage', async (req, res) => {
       GROUP_CONCAT(DISTINCT ds.\`客戶名\`) as 客戶列表
       FROM daily_sales ds
       LEFT JOIN cadres cad ON ds.\`幹部編號\` = cad.\`幹部編號\`
-      WHERE 1=1 AND cad.\`等級\` = '公關'`;
+      WHERE 1=1`;
     const params = [];
     if (month) { sql += ' AND LEFT(ds.\`日期\`, 7) = ?'; params.push(month); }
     if (start && end) { sql += ' AND LEFT(ds.\`日期\`, 10) >= ? AND LEFT(ds.\`日期\`, 10) <= ?'; params.push(start, end); }
