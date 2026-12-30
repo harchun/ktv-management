@@ -926,9 +926,18 @@ app.get('/api/customer-relations', async (req, res) => {
       cadreNames
     );
 
+    // 同一客戶名若同時出現於 ≥2 位幹部下 → 視為無主客，整筆移出主客名單
+    const nameByCadre = {};
+    customers.forEach(c => {
+      if (!nameByCadre[c.客戶名]) nameByCadre[c.客戶名] = new Set();
+      nameByCadre[c.客戶名].add(c.幹部);
+    });
+    const sharedNames = new Set(Object.keys(nameByCadre).filter(n => nameByCadre[n].size >= 2));
+    const ownedCustomers = customers.filter(c => !sharedNames.has(c.客戶名));
+
     // Calculate 來訪次數 from filtered customers (those meeting criteria)
     const cadreVisits = {};
-    customers.forEach(c => {
+    ownedCustomers.forEach(c => {
       cadreVisits[c.幹部] = (cadreVisits[c.幹部] || 0) + c.來訪次數;
     });
 
@@ -938,7 +947,7 @@ app.get('/api/customer-relations', async (req, res) => {
       幹部: cadre.姓名 || '未知',
       幹部暱稱: cadre.暱稱 || null,
       來訪次數: cadreVisits[cadre.姓名] || 0,
-      客戶列表: customers.filter(c => c.幹部 === cadre.姓名).map(c => ({
+      客戶列表: ownedCustomers.filter(c => c.幹部 === cadre.姓名).map(c => ({
         ...c,
         公關訂桌: c.公關訂桌 || c.公關訂桌編號 || null
       }))
